@@ -1,0 +1,459 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON VORTEX</title>
+  <!-- Load Google Fonts: Orbitron for futuristic display & Inter for crisp UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --neon-cyan: #00f3ff;
+      --neon-magenta: #ff00aa;
+      --neon-gold: #ffd700;
+      --neon-green: #00ff88;
+      --neon-red: #ff2a55;
+      --bg-deep: #050510;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #11132e 0%, #070716 55%, #03030a 100%);
+    }
+
+    /* Glassmorphic UI panels */
+    .glass-panel {
+      background: rgba(10, 12, 28, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 243, 255, 0.22);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(0, 243, 255, 0.06);
+    }
+
+    .neon-title {
+      color: #fff;
+      text-shadow:
+        0 0 10px rgba(0, 243, 255, 0.9),
+        0 0 28px rgba(0, 243, 255, 0.6),
+        0 0 55px rgba(255, 0, 170, 0.45);
+      letter-spacing: 0.14em;
+    }
+
+    .neon-btn {
+      position: relative;
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.2), rgba(255, 0, 170, 0.2));
+      border: 1.5px solid var(--neon-cyan);
+      box-shadow: 0 0 18px rgba(0, 243, 255, 0.35), inset 0 0 12px rgba(0, 243, 255, 0.2);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .neon-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      background: linear-gradient(135deg, rgba(0, 243, 255, 0.38), rgba(255, 0, 170, 0.38));
+      box-shadow: 0 0 28px rgba(0, 243, 255, 0.7), 0 0 42px rgba(255, 0, 170, 0.35), inset 0 0 18px rgba(255, 255, 255, 0.25);
+    }
+
+    .neon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .icon-btn {
+      background: rgba(10, 12, 28, 0.6);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      cursor: pointer;
+    }
+    .icon-btn:hover {
+      border-color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.15);
+      transform: scale(1.06);
+    }
+
+    /* Subtle CRT scanline overlay */
+    .scanlines {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0, 0, 0, 0.12) 4px
+      );
+      z-index: 5;
+      opacity: 0.45;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.85; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-screen game canvas -->
+  <canvas id="gameCanvas"></canvas>
+  <div class="scanlines"></div>
+
+  <!-- Minimalist Glassmorphic HUD (shown during gameplay) -->
+  <div id="hud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-start justify-between pointer-events-none hidden">
+    <!-- Left: Score, High Score & Combo -->
+    <div class="glass-panel rounded-xl px-3.5 py-2 sm:px-4 sm:py-2.5 flex flex-col gap-0.5 min-w-[130px] sm:min-w-[165px]">
+      <div class="flex items-baseline justify-between gap-3">
+        <span class="text-[10px] sm:text-xs uppercase tracking-widest text-cyan-300/80 font-semibold">Score</span>
+        <span id="hudHighScore" class="text-[10px] sm:text-xs font-mono text-amber-300/90">BEST 0</span>
+      </div>
+      <div id="hudScore" class="font-display text-lg sm:text-2xl font-bold text-white leading-none tracking-wider">0</div>
+      <div id="hudComboWrap" class="flex items-center gap-1.5 mt-1 opacity-0 transition-opacity duration-200">
+        <span id="hudCombo" class="font-display text-xs sm:text-sm font-bold text-fuchsia-400">x1</span>
+        <div class="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
+          <div id="hudComboBar" class="h-full bg-gradient-to-r from-fuchsia-500 to-amber-400 w-full transition-all duration-100"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Wave indicator & Boss bar -->
+    <div class="flex flex-col items-center gap-1.5">
+      <div class="glass-panel rounded-full px-4 py-1 sm:px-5 sm:py-1.5 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f3ff]"></span>
+        <span class="font-display text-xs sm:text-sm font-bold tracking-widest text-cyan-100">WAVE <span id="hudWave">1</span></span>
+      </div>
+      <!-- Active power-up badges -->
+      <div id="activePowerups" class="flex items-center gap-1.5"></div>
+      <!-- Boss Health Bar -->
+      <div id="bossBarWrap" class="hidden w-40 sm:w-64 glass-panel rounded-full p-1">
+        <div class="flex items-center justify-between px-2 mb-0.5">
+          <span class="font-display text-[9px] sm:text-[10px] tracking-widest text-fuchsia-300 font-bold">VORTEX OVERLORD</span>
+          <span id="bossHpText" class="text-[9px] font-mono text-white/80">100%</span>
+        </div>
+        <div class="w-full h-2 bg-black/50 rounded-full overflow-hidden">
+          <div id="bossHpBar" class="h-full bg-gradient-to-r from-fuchsia-600 via-pink-500 to-amber-400 w-full transition-all duration-100"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Lives/Shield & Controls -->
+    <div class="flex flex-col items-end gap-2">
+      <div class="glass-panel rounded-xl px-3 py-2 flex flex-col gap-1.5 min-w-[115px] sm:min-w-[140px]">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase tracking-widest text-cyan-300/80 font-semibold">Hull</span>
+          <span id="hudLives" class="font-display text-xs font-bold text-emerald-300">3</span>
+        </div>
+        <!-- Integrity / Lives bar -->
+        <div id="hullBars" class="flex gap-1"></div>
+        <!-- Shield bar -->
+        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-0.5">
+          <div id="hudShieldBar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 w-0 transition-all duration-150"></div>
+        </div>
+      </div>
+
+      <!-- Pause & Mute buttons -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="muteBtn" class="icon-btn w-9 h-9 rounded-full flex items-center justify-center text-cyan-200" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button id="pauseBtn" class="icon-btn w-9 h-9 rounded-full flex items-center justify-center text-cyan-200" title="Pause (P / Esc)" aria-label="Pause Game">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wave Announcement Banner -->
+  <div id="waveBanner" class="fixed inset-x-0 top-1/3 z-20 flex flex-col items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="waveBannerText" class="font-display text-3xl sm:text-5xl font-black tracking-[0.2em] neon-title">WAVE 1</div>
+    <div id="waveBannerSub" class="text-xs sm:text-sm uppercase tracking-[0.35em] text-fuchsia-300 mt-2 font-semibold">Incoming Hostiles</div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl p-7 sm:p-10 max-w-md w-full text-center flex flex-col items-center gap-6 animate-float">
+      <div>
+        <div class="text-[11px] uppercase tracking-[0.4em] text-cyan-300 font-semibold mb-2">Arcade Space Shooter</div>
+        <h1 class="font-display text-4xl sm:text-5xl font-black neon-title leading-tight">NEON<br/>VORTEX</h1>
+      </div>
+
+      <div class="w-full h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent"></div>
+
+      <div class="grid grid-cols-3 gap-2 w-full text-[11px] text-slate-300">
+        <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+          <div class="text-cyan-300 font-bold mb-0.5">MOVE</div>
+          <div>Drag / WASD</div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+          <div class="text-fuchsia-300 font-bold mb-0.5">FIRE</div>
+          <div>Auto / Space</div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+          <div class="text-amber-300 font-bold mb-0.5">BEST</div>
+          <div id="startHighScore" class="font-mono font-bold text-white">0</div>
+        </div>
+      </div>
+
+      <button id="playBtn" class="neon-btn font-display text-lg sm:text-xl font-bold tracking-[0.2em] text-white px-10 py-3.5 rounded-full w-full animate-pulse-glow">
+        PLAY
+      </button>
+
+      <div class="flex items-center gap-4 text-[11px] text-slate-400">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Rapid</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-fuchsia-400"></span> Triple</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Shield</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Repair</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pauseScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm hidden">
+    <div class="glass-panel rounded-3xl p-8 max-w-xs w-full text-center flex flex-col items-center gap-5">
+      <h2 class="font-display text-3xl font-black tracking-[0.2em] text-cyan-300">PAUSED</h2>
+      <div class="flex flex-col gap-3 w-full">
+        <button id="resumeBtn" class="neon-btn font-display text-sm font-bold tracking-[0.2em] text-white py-3 rounded-full w-full">
+          RESUME
+        </button>
+        <button id="restartPauseBtn" class="icon-btn font-display text-xs font-bold tracking-[0.2em] text-slate-200 py-3 rounded-full w-full">
+          RESTART
+        </button>
+      </div>
+      <div class="text-[11px] text-slate-400">Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white">P</kbd> or <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white">Esc</kbd> to resume</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm hidden">
+    <div class="glass-panel rounded-3xl p-8 max-w-sm w-full text-center flex flex-col items-center gap-5">
+      <div>
+        <div class="text-xs uppercase tracking-[0.35em] text-rose-400 font-bold mb-1">Hull Breached</div>
+        <h2 class="font-display text-3xl sm:text-4xl font-black tracking-[0.15em] text-white">GAME OVER</h2>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 w-full">
+        <div class="bg-white/5 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase tracking-widest text-cyan-300/80">Score</div>
+          <div id="goScore" class="font-display text-2xl font-bold text-white mt-0.5">0</div>
+        </div>
+        <div class="bg-white/5 rounded-2xl p-3 border border-white/10">
+          <div class="text-[10px] uppercase tracking-widest text-amber-300/80">Best</div>
+          <div id="goHighScore" class="font-display text-2xl font-bold text-amber-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between w-full px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs">
+        <span class="text-slate-300">Wave Reached</span>
+        <span id="goWave" class="font-display font-bold text-fuchsia-300">1</span>
+      </div>
+
+      <div id="newRecordBadge" class="hidden text-xs font-display font-bold tracking-widest text-amber-300 bg-amber-400/15 border border-amber-400/40 px-3 py-1 rounded-full">
+        NEW HIGH SCORE!
+      </div>
+
+      <button id="restartBtn" class="neon-btn font-display text-base font-bold tracking-[0.2em] text-white px-8 py-3.5 rounded-full w-full">
+        PLAY AGAIN
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================
+      // 1. WEB AUDIO API SYNTHESIZER (No external audio assets)
+      // =========================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = localStorage.getItem('neon_vortex_muted') === '1';
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          localStorage.setItem('neon_vortex_muted', this.muted ? '1' : '0');
+          return this.muted;
+        }
+
+        playLaser(isTriple = false) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = isTriple ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(isTriple ? 960 : 880, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.085);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.095);
+        }
+
+        playEnemyLaser() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.125);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        }
+
+        playExplosion(scale = 1) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const duration = Math.min(0.55, 0.18 + scale * 0.14);
+
+          // Filtered white noise burst
+          const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1200 / Math.max(0.7, scale * 0.6), now);
+          filter.frequency.exponentialRampToValueAtTime(120, now + duration);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(Math.min(0.22, 0.09 * scale), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start(now);
+
+          // Sub thump
+          const osc = this.ctx.createOscillator();
+          const oGain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(120, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + duration * 0.8);
+          oGain.gain.setValueAtTime(Math.min(0.18, 0.08 * scale), now);
+          oGain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.8);
+          osc.connect(oGain);
+          oGain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration * 0.82);
+        }
+
+        playPowerup() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = now + i * 0.055;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.08, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.17);
+          });
+        }
+
+        playDamage() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.linearRampToValueAtTime(65, now + 0.25);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        }
+
+        playWaveStart() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(440, now + 0.35);
+          
